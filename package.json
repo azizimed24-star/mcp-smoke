@@ -1,0 +1,46 @@
+{
+  "name": "@wzohny/mcp-smoke",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI smoke-test and contract gate for MCP servers",
+  "license": "MIT",
+  "author": "Wael Zohny",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wzohny/mcp-smoke.git"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "smoke-test",
+    "cli",
+    "json-rpc"
+  ],
+  "type": "module",
+  "bin": {
+    "mcp-smoke": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "llms.txt",
+    "SPEC.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "build": "tsc",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js",
+    "lint:self": "node dist/cli.js --help >/dev/null && node dist/cli.js --version >/dev/null",
+    "check": "npm run typecheck && npm run build && npm test && npm run lint:self",
+    "prepublishOnly": "npm run check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
