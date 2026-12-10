@@ -14,8 +14,16 @@ function parseSseResponse(body: string, expectedId: number): JsonRpcResponse | u
   return undefined;
 }
 
-export function createHttpTransport(url: string, timeoutMs: number, fetchFn: FetchLike = fetch): McpTransport {
+export function createHttpTransport(
+  url: string,
+  timeoutMs: number,
+  fetchFn: FetchLike = fetch,
+  customHeaders: Record<string, string> = {}
+): McpTransport {
   const deadline = Date.now() + timeoutMs;
+  const extraHeaders = Object.fromEntries(
+    Object.entries(customHeaders).filter(([k]) => k.toLowerCase() !== "mcp-session-id")
+  );
   let nextId = 1;
   let sessionId: string | undefined;
 
@@ -25,7 +33,12 @@ export function createHttpTransport(url: string, timeoutMs: number, fetchFn: Fet
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), remaining);
-    const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) };
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      ...extraHeaders,
+      ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
+    };
 
     let res: Response;
     try {

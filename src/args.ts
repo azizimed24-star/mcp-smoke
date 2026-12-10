@@ -9,8 +9,9 @@ Usage:
   mcp-smoke [options] --url <endpoint>
 
 Options:
-  --url <endpoint>      Streamable HTTP MCP endpoint URL
-  --timeout <ms>        Timeout in ms (default: ${DEFAULT_TIMEOUT_MS})
+  --url <endpoint>        Streamable HTTP MCP endpoint URL
+  --header <name: value>  Custom HTTP header (repeatable, --url only)
+  --timeout <ms>          Timeout in ms (default: ${DEFAULT_TIMEOUT_MS})
   --strict              Treat warnings as failures (exit 1)
   --expect-tool <name>  Require a listed tool name (repeatable)
   --json                Output JSON report
@@ -30,6 +31,7 @@ export function parseArgs(argv: string[]): CliOptions {
   let strict = false;
   let json = false;
   const expectTools: string[] = [];
+  const headers: Record<string, string> = {};
   let command: string | undefined;
   let cmdArgs: string[] = [];
   const base = () => ({ timeoutMs, strict, json, expectTools });
@@ -52,12 +54,17 @@ export function parseArgs(argv: string[]): CliOptions {
     const flag = eq >= 0 ? token.slice(0, eq) : token;
     const inline = eq >= 0 ? token.slice(eq + 1) : undefined;
 
-    if (flag === "--url" || flag === "--expect-tool" || flag === "--timeout") {
+    if (flag === "--url" || flag === "--expect-tool" || flag === "--timeout" || flag === "--header") {
       const [raw, nextI] = readVal(argv, i, flag, inline);
       i = nextI;
       if (flag === "--url") url = raw;
       else if (flag === "--expect-tool") expectTools.push(raw);
-      else {
+      else if (flag === "--header") {
+        const colon = raw.indexOf(":");
+        const name = colon >= 0 ? raw.slice(0, colon).trim() : "";
+        if (!name) throw new FatalSmokeError(`Invalid --header value '${raw}' (expected 'Name: value')`);
+        headers[name] = raw.slice(colon + 1).trim();
+      } else {
         const parsed = Number(raw);
         if (!Number.isInteger(parsed) || parsed <= 0) throw new FatalSmokeError(`Invalid --timeout value: '${raw}'`);
         timeoutMs = parsed;
@@ -68,11 +75,12 @@ export function parseArgs(argv: string[]): CliOptions {
   }
 
   if (url !== undefined && command !== undefined) throw new FatalSmokeError("Specify either --url <endpoint> or -- <cmd> [args...], not both");
+  if (command !== undefined && Object.keys(headers).length > 0) throw new FatalSmokeError("--header is only supported with --url <endpoint>");
   if (url !== undefined) {
     let parsedUrl: URL;
     try { parsedUrl = new URL(url); } catch { throw new FatalSmokeError(`Invalid --url value: '${url}'`); }
     if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") throw new FatalSmokeError(`Unsupported URL protocol '${parsedUrl.protocol}' (expected http: or https:)`);
-    return { mode: "http", url: parsedUrl.toString(), ...base() };
+    return { mode: "http", url: parsedUrl.toString(), ...(Object.keys(headers).length > 0 ? { headers } : {}), ...base() };
   }
   if (command !== undefined) return { mode: "stdio", command, args: cmdArgs, ...base() };
   throw new FatalSmokeError("Missing target: provide -- <cmd> [args...] or --url <endpoint>");
