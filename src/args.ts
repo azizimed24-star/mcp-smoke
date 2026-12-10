@@ -17,14 +17,11 @@ Options:
   -h, --help            Show help
   -v, --version         Show version`;
 
+// Returns the flag value and the index of the last consumed argv entry.
 function readVal(argv: string[], i: number, flag: string, inline?: string): [string, number] {
-  if (inline !== undefined) {
-    if (!inline) throw new FatalSmokeError(`Missing value for ${flag}`);
-    return [inline, i];
-  }
-  const next = argv[i + 1];
-  if (next === undefined) throw new FatalSmokeError(`Missing value for ${flag}`);
-  return [next, i + 1];
+  const value = inline ?? argv[i + 1];
+  if (value === undefined || inline === "") throw new FatalSmokeError(`Missing value for ${flag}`);
+  return [value, inline !== undefined ? i : i + 1];
 }
 
 export function parseArgs(argv: string[]): CliOptions {
@@ -35,6 +32,7 @@ export function parseArgs(argv: string[]): CliOptions {
   const expectTools: string[] = [];
   let command: string | undefined;
   let cmdArgs: string[] = [];
+  const base = () => ({ timeoutMs, strict, json, expectTools });
 
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i]!;
@@ -45,8 +43,8 @@ export function parseArgs(argv: string[]): CliOptions {
       cmdArgs = rest.slice(1);
       break;
     }
-    if (token === "-h" || token === "--help") return { mode: "help", timeoutMs, strict, json, expectTools };
-    if (token === "-v" || token === "--version") return { mode: "version", timeoutMs, strict, json, expectTools };
+    if (token === "-h" || token === "--help") return { mode: "help", ...base() };
+    if (token === "-v" || token === "--version") return { mode: "version", ...base() };
     if (token === "--strict") { strict = true; continue; }
     if (token === "--json") { json = true; continue; }
 
@@ -54,35 +52,28 @@ export function parseArgs(argv: string[]): CliOptions {
     const flag = eq >= 0 ? token.slice(0, eq) : token;
     const inline = eq >= 0 ? token.slice(eq + 1) : undefined;
 
-    if (flag === "--url") { [url, i] = readVal(argv, i, "--url", inline); continue; }
-    if (flag === "--expect-tool") {
-      const [name, nextI] = readVal(argv, i, "--expect-tool", inline);
-      expectTools.push(name);
+    if (flag === "--url" || flag === "--expect-tool" || flag === "--timeout") {
+      const [raw, nextI] = readVal(argv, i, flag, inline);
       i = nextI;
-      continue;
-    }
-    if (flag === "--timeout") {
-      const [raw, nextI] = readVal(argv, i, "--timeout", inline);
-      const parsed = Number(raw);
-      if (!Number.isInteger(parsed) || parsed <= 0) throw new FatalSmokeError(`Invalid --timeout value: '${raw}'`);
-      timeoutMs = parsed;
-      i = nextI;
+      if (flag === "--url") url = raw;
+      else if (flag === "--expect-tool") expectTools.push(raw);
+      else {
+        const parsed = Number(raw);
+        if (!Number.isInteger(parsed) || parsed <= 0) throw new FatalSmokeError(`Invalid --timeout value: '${raw}'`);
+        timeoutMs = parsed;
+      }
       continue;
     }
     throw new FatalSmokeError(`Unknown argument: '${token}'. Run with --help for usage.`);
   }
 
-  if (url !== undefined && command !== undefined) {
-    throw new FatalSmokeError("Specify either --url <endpoint> or -- <cmd> [args...], not both");
-  }
+  if (url !== undefined && command !== undefined) throw new FatalSmokeError("Specify either --url <endpoint> or -- <cmd> [args...], not both");
   if (url !== undefined) {
     let parsedUrl: URL;
     try { parsedUrl = new URL(url); } catch { throw new FatalSmokeError(`Invalid --url value: '${url}'`); }
-    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-      throw new FatalSmokeError(`Unsupported URL protocol '${parsedUrl.protocol}' (expected http: or https:)`);
-    }
-    return { mode: "http", url: parsedUrl.toString(), timeoutMs, strict, json, expectTools };
+    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") throw new FatalSmokeError(`Unsupported URL protocol '${parsedUrl.protocol}' (expected http: or https:)`);
+    return { mode: "http", url: parsedUrl.toString(), ...base() };
   }
-  if (command !== undefined) return { mode: "stdio", command, args: cmdArgs, timeoutMs, strict, json, expectTools };
+  if (command !== undefined) return { mode: "stdio", command, args: cmdArgs, ...base() };
   throw new FatalSmokeError("Missing target: provide -- <cmd> [args...] or --url <endpoint>");
 }

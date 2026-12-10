@@ -4,18 +4,11 @@ export type FetchLike = typeof fetch;
 
 function parseSseResponse(body: string, expectedId: number): JsonRpcResponse | undefined {
   for (const block of body.split(/\r?\n\r?\n/)) {
-    const data = block
-      .split(/\r?\n/)
-      .filter((l) => l.startsWith("data:"))
-      .map((l) => l.slice(5).trimStart())
-      .join("\n")
-      .trim();
+    const data = block.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n").trim();
     if (!data || data === "[DONE]") continue;
     try {
       const parsed: unknown = JSON.parse(data);
-      if (isPlainObject(parsed) && parsed["jsonrpc"] === "2.0" && parsed["id"] === expectedId) {
-        return parsed as unknown as JsonRpcResponse;
-      }
+      if (isPlainObject(parsed) && parsed["jsonrpc"] === "2.0" && parsed["id"] === expectedId) return parsed as unknown as JsonRpcResponse;
     } catch { /* keep scanning SSE blocks */ }
   }
   return undefined;
@@ -32,11 +25,7 @@ export function createHttpTransport(url: string, timeoutMs: number, fetchFn: Fet
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), remaining);
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-      ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
-    };
+    const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) };
 
     let res: Response;
     try {
@@ -65,9 +54,7 @@ export function createHttpTransport(url: string, timeoutMs: number, fetchFn: Fet
 
     let parsed: unknown;
     try { parsed = JSON.parse(text); } catch { throw new FatalSmokeError(`Invalid JSON response from ${url}`); }
-    if (!isPlainObject(parsed) || parsed["jsonrpc"] !== "2.0") {
-      throw new FatalSmokeError(`Invalid JSON-RPC 2.0 response from ${url}`);
-    }
+    if (!isPlainObject(parsed) || parsed["jsonrpc"] !== "2.0") throw new FatalSmokeError(`Invalid JSON-RPC 2.0 response from ${url}`);
     return parsed as unknown as JsonRpcResponse;
   };
 
