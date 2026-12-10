@@ -49,3 +49,7 @@ npx @wzohny/mcp-smoke --url http://localhost:3000/mcp
 npm install
 npm run check
 ```
+
+---
+
+*Built by Wael Zohny — crafting simple, deterministic AI tools at [Yosr AI](https://yosr.ai).*
