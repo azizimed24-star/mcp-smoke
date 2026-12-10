@@ -92,7 +92,7 @@ export async function runSmokeChecks(transport: McpTransport, options: CliOption
     const initRes = await transport.request("initialize", {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: { name: "mcp-smoke", version: "0.1.0" },
+      clientInfo: { name: "mcp-smoke", version: "0.1.1" },
     });
     if (initRes.error) throw new FatalSmokeError(`Handshake failed (${initRes.error.code}): ${initRes.error.message}`);
     if (!isPlainObject(initRes.result)) throw new FatalSmokeError("Invalid initialize response: missing result");
