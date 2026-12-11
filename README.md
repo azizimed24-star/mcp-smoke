@@ -57,7 +57,14 @@ npx @wzohny/mcp-smoke --url http://localhost:3000/mcp
 
 ```yaml
 - name: Run mcp-smoke (HTTP)
-  run: npx --yes @wzohny/mcp-smoke --strict --json --url [https://example.com/mcp](https://example.com/mcp)
+  run: npx --yes @wzohny/mcp-smoke --strict --json --url https://example.com/mcp
+```
+
+## Development
+
+```bash
+npm install
+npm run check
 ```
 
 ---
